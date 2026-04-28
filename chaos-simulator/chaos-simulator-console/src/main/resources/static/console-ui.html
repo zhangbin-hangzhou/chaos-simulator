@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chaos Simulator Console - 管理中心</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #0f1923; color: #c9d1d9; min-height: 100vh; }
+        .header { background: #161b22; border-bottom: 1px solid #30363d; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; }
+        .header h1 { font-size: 18px; color: #58a6ff; }
+        .header .info { font-size: 12px; color: #8b949e; }
+        .container { display: flex; height: calc(100vh - 53px); }
+        .sidebar { width: 280px; background: #161b22; border-right: 1px solid #30363d; padding: 12px; overflow-y: auto; }
+        .main { flex: 1; padding: 16px; overflow-y: auto; }
+        .section-title { font-size: 11px; text-transform: uppercase; color: #8b949e; letter-spacing: 1px; margin: 12px 0 6px; padding-left: 4px; }
+        .project-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; margin-bottom: 3px; border: 1px solid transparent; transition: all 0.15s; display: flex; align-items: center; justify-content: space-between; }
+        .project-item:hover { background: #1c2128; border-color: #30363d; }
+        .project-item.active { background: #1c2836; border-color: #58a6ff; }
+        .project-item .name { font-size: 13px; font-weight: 500; }
+        .project-item .url { font-size: 10px; color: #8b949e; margin-top: 2px; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .status-dot.online { background: #3fb950; box-shadow: 0 0 6px #3fb950; }
+        .status-dot.offline { background: #f85149; }
+        .empty-text { color: #484f58; text-align: center; padding: 30px; font-size: 13px; }
+
+        .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 18px; margin-bottom: 14px; }
+        .card-title { font-size: 14px; font-weight: 600; color: #c9d1d9; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #21262d; }
+
+        .form-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-end; }
+        .form-group { flex: 1; }
+        .form-group label { display: block; font-size: 12px; color: #8b949e; margin-bottom: 4px; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 7px 10px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px;
+            color: #c9d1d9; font-size: 12px; outline: none; transition: border-color 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus { border-color: #58a6ff; }
+        .timeout-wrap, .mock-wrap { display: none; }
+
+        .radio-group { display: flex; gap: 12px; padding-top: 2px; }
+        .radio-group label { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; color: #c9d1d9; margin-bottom: 0; }
+        .radio-group input[type="radio"] { accent-color: #58a6ff; }
+
+        .btn { padding: 7px 18px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 1px solid #30363d; font-weight: 500; transition: all 0.15s; }
+        .btn-primary { background: #238636; color: white; border-color: #238636; }
+        .btn-primary:hover { background: #2ea043; }
+        .btn-danger { background: #da3633; color: white; border-color: #da3633; padding: 3px 10px; font-size: 11px; }
+        .btn-danger:hover { background: #f85149; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        thead th { text-align: left; padding: 8px 10px; background: #0d1117; border-bottom: 1px solid #21262d; color: #8b949e; font-weight: 500; font-size: 11px; }
+        tbody td { padding: 8px 10px; border-bottom: 1px solid #21262d; }
+        tbody tr:hover { background: #161b22; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 500; }
+        .badge-downtime { background: #5e1d1d; color: #f85149; }
+        .badge-timeout { background: #3d2c00; color: #d2991d; }
+        .badge-intercept { background: #1a2b3d; color: #58a6ff; }
+        .badge-success { background: #16361a; color: #3fb950; font-size: 10px; padding: 1px 6px; }
+        .badge-failure { background: #5e1d1d; color: #f85149; font-size: 10px; padding: 1px 6px; }
+        .toggle-badge { cursor: pointer; user-select: none; }
+        .toggle-badge.on { background: #16361a; color: #3fb950; }
+        .toggle-badge.off { background: #21262d; color: #484f58; }
+        .code { background: #0d1117; padding: 2px 6px; border-radius: 3px; font-family: monospace; font-size: 11px; }
+
+        .toast { position: fixed; top: 16px; right: 16px; z-index: 2000; padding: 10px 18px; border-radius: 6px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); transform: translateX(120%); transition: transform 0.3s; }
+        .toast.show { transform: translateX(0); }
+        .toast-success { background: #238636; color: white; }
+        .toast-error { background: #da3633; color: white; }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>Chaos Simulator Console</h1>
+    <div class="info" id="headerInfo">管理中心已就绪</div>
+</div>
+
+<div class="container">
+    <div class="sidebar">
+        <div class="section-title">已注册项目</div>
+        <div id="projectList"><div class="empty-text">暂无注册项目</div></div>
+        <div id="projectCount" style="font-size:10px;color:#484f58;padding:8px 4px;"></div>
+    </div>
+
+    <div class="main" id="mainPanel">
+        <div class="empty-text" style="padding:80px;">请从左侧选择一个项目开始管理故障规则</div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    let projects = [];
+    let selectedProject = null;
+    let projectRules = [];
+
+    function showToast(msg, type) {
+        const t = document.getElementById('toast');
+        t.textContent = msg; t.className = 'toast toast-' + type + ' show';
+        setTimeout(() => t.className = 'toast', 2500);
+    }
+
+    async function refreshProjects() {
+        try {
+            const resp = await fetch('/chaos/api/registry/projects');
+            const data = await resp.json();
+            if (data.code === 200) {
+                projects = data.data || [];
+                renderProjects();
+                document.getElementById('headerInfo').textContent =
+                    `注册项目: ${projects.length} | 在线: ${projects.filter(p=>p.online).length}`;
+            }
+        } catch(e) { console.error(e); }
+    }
+
+    function renderProjects() {
+        const container = document.getElementById('projectList');
+        if (projects.length === 0) {
+            container.innerHTML = '<div class="empty-text">暂无注册项目</div>';
+        } else {
+            container.innerHTML = projects.map(p => `
+                <div class="project-item ${selectedProject && selectedProject.projectName===p.projectName ? 'active' : ''}"
+                     onclick="selectProject('${escHtml(p.projectName)}')">
+                    <div>
+                        <span class="status-dot ${p.online ? 'online' : 'offline'}"></span>
+                        <span class="name">${escHtml(p.projectName)}</span>
+                        <div class="url">${escHtml(p.baseUrl)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        document.getElementById('projectCount').textContent =
+            projects.length > 0 ? `共 ${projects.length} 个项目 | 每10s自动刷新` : '';
+    }
+
+    async function selectProject(projectName) {
+        selectedProject = projects.find(p => p.projectName === projectName);
+        renderProjects();
+        await loadRules();
+        renderMainPanel();
+    }
+
+    async function loadRules() {
+        if (!selectedProject) { projectRules = []; return; }
+        try {
+            const resp = await fetch(selectedProject.baseUrl + '/chaos/api/rules');
+            const data = await resp.json();
+            projectRules = (data.code === 200 && data.data) ? data.data : [];
+        } catch(e) { projectRules = []; }
+    }
+
+    function renderMainPanel() {
+        const main = document.getElementById('mainPanel');
+        if (!selectedProject) {
+            main.innerHTML = '<div class="empty-text" style="padding:80px;">请从左侧选择一个项目开始管理故障规则</div>';
+            return;
+        }
+        const online = selectedProject.online;
+        main.innerHTML = `
+            <div class="card">
+                <div class="card-title">目标项目: ${escHtml(selectedProject.projectName)} <span style="font-size:11px;color:#8b949e">${escHtml(selectedProject.baseUrl)}</span></div>
+                ${!online ? '<div style="color:#f85149;font-size:12px;margin-bottom:10px;">注意: 该项目当前离线，无法创建规则</div>' : ''}
+                ${renderCreateForm()}
+            </div>
+            <div class="card">
+                <div class="card-title">故障规则列表 (${projectRules.length})</div>
+                ${renderRulesTable()}
+            </div>
+        `;
+    }
+
+    function renderCreateForm() {
+        return `
+            <form onsubmit="createRule(event)" style="${!selectedProject.online ? 'opacity:0.4;pointer-events:none' : ''}">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>URL路径 (Ant模式)</label>
+                        <input type="text" id="ruleUrlPattern" placeholder="如 /api/user/** 或 /order/create" required>
+                    </div>
+                    <div class="form-group" style="max-width:160px">
+                        <label>故障场景</label>
+                        <select id="ruleFaultType" onchange="onTypeChange()">
+                            <option value="DOWNTIME">宕机 (503)</option>
+                            <option value="TIMEOUT">超时</option>
+                            <option value="INTERCEPT">拦截 (直接返回)</option>
+                        </select>
+                    </div>
+                    <div class="form-group timeout-wrap" id="timeoutWrap" style="max-width:120px">
+                        <label>超时(ms)</label>
+                        <input type="number" id="ruleTimeout" value="3000" min="100" step="100">
+                    </div>
+                    <div class="form-group mock-wrap" id="mockWrap" style="max-width:150px">
+                        <label>拦截返回策略</label>
+                        <div class="radio-group">
+                            <label><input type="radio" name="mockSuccess" value="true" checked> 成功(200)</label>
+                            <label><input type="radio" name="mockSuccess" value="false"> 失败(500)</label>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">创建规则</button>
+            </form>
+        `;
+    }
+
+    function getFaultTypeLabel(type) {
+        if (type === 'DOWNTIME') return '宕机';
+        if (type === 'TIMEOUT') return '超时';
+        if (type === 'INTERCEPT') return '拦截';
+        return type;
+    }
+
+    function getFaultTypeBadge(type) {
+        if (type === 'DOWNTIME') return 'badge-downtime';
+        if (type === 'TIMEOUT') return 'badge-timeout';
+        if (type === 'INTERCEPT') return 'badge-intercept';
+        return '';
+    }
+
+    function renderRulesTable() {
+        if (projectRules.length === 0) return '<div class="empty-text">暂无规则</div>';
+        return `<table>
+            <thead><tr><th>URL模式</th><th>类型</th><th>超时/策略</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody>${projectRules.map(r => `
+                <tr>
+                    <td><span class="code">${escHtml(r.urlPattern)}</span></td>
+                    <td><span class="badge ${getFaultTypeBadge(r.faultType)}">${getFaultTypeLabel(r.faultType)}</span></td>
+                    <td>${getExtraInfo(r)}</td>
+                    <td><span class="badge toggle-badge ${r.enabled?'on':'off'}" onclick="toggleRule('${r.id}')">${r.enabled?'启用':'禁用'}</span></td>
+                    <td style="color:#8b949e">${r.createTime ? r.createTime.substring(0,16).replace('T',' ') : '-'}</td>
+                    <td><button class="btn btn-danger" onclick="deleteRule('${r.id}')">删除</button></td>
+                </tr>`).join('')}
+            </tbody></table>`;
+    }
+
+    function getExtraInfo(rule) {
+        if (rule.faultType === 'TIMEOUT') return (rule.timeoutMs || 3000) + 'ms';
+        if (rule.faultType === 'INTERCEPT') {
+            return rule.mockSuccess
+                ? '<span class="badge badge-success">成功200</span>'
+                : '<span class="badge badge-failure">失败500</span>';
+        }
+        return '-';
+    }
+
+    function onTypeChange() {
+        const type = document.getElementById('ruleFaultType').value;
+        document.getElementById('timeoutWrap').style.display = type === 'TIMEOUT' ? 'block' : 'none';
+        document.getElementById('mockWrap').style.display = type === 'INTERCEPT' ? 'block' : 'none';
+    }
+
+    async function createRule(e) {
+        e.preventDefault();
+        if (!selectedProject || !selectedProject.online) { showToast('项目离线，无法创建', 'error'); return; }
+        const faultType = document.getElementById('ruleFaultType').value;
+        let mockSuccess = true;
+        if (faultType === 'INTERCEPT') {
+            const checked = document.querySelector('input[name="mockSuccess"]:checked');
+            mockSuccess = checked ? checked.value === 'true' : true;
+        }
+        const body = {
+            projectName: selectedProject.projectName,
+            urlPattern: document.getElementById('ruleUrlPattern').value.trim(),
+            faultType: faultType,
+            timeoutMs: faultType === 'TIMEOUT' ? parseInt(document.getElementById('ruleTimeout').value) : null,
+            mockSuccess: mockSuccess,
+            enabled: true
+        };
+        try {
+            const resp = await fetch(selectedProject.baseUrl + '/chaos/api/rules', {
+                method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+            });
+            const data = await resp.json();
+            if (data.code === 200) {
+                showToast('规则创建成功', 'success');
+                document.getElementById('ruleUrlPattern').value = '';
+                await loadRules(); renderMainPanel();
+            } else { showToast(data.message || '创建失败', 'error'); }
+        } catch(err) { showToast('创建失败: 网络错误', 'error'); }
+    }
+
+    async function toggleRule(ruleId) {
+        if (!selectedProject) return;
+        try {
+            const resp = await fetch(selectedProject.baseUrl + '/chaos/api/rules/' + ruleId + '/toggle', { method: 'POST' });
+            const data = await resp.json();
+            if (data.code === 200) { showToast(data.message, 'success'); await loadRules(); renderMainPanel(); }
+            else showToast(data.message || '操作失败', 'error');
+        } catch(err) { showToast('操作失败: 网络错误', 'error'); }
+    }
+
+    async function deleteRule(ruleId) {
+        if (!selectedProject || !confirm('确定删除此规则？')) return;
+        try {
+            const resp = await fetch(selectedProject.baseUrl + '/chaos/api/rules/' + ruleId, { method: 'DELETE' });
+            const data = await resp.json();
+            if (data.code === 200) { showToast('规则已删除', 'success'); await loadRules(); renderMainPanel(); }
+            else showToast(data.message || '删除失败', 'error');
+        } catch(err) { showToast('删除失败: 网络错误', 'error'); }
+    }
+
+    function escHtml(s) { if (!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    refreshProjects();
+    setInterval(refreshProjects, 10000);
+</script>
+</body>
+</html>
